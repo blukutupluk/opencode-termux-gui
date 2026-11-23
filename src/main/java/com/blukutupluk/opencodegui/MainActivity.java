@@ -717,36 +717,43 @@ public class MainActivity extends Activity {
     private void speakLastAnswer() {
         if (webView == null) return;
         String js = "(function(){" +
-                "var sel=(window.getSelection?String(window.getSelection()):'');" +
-                "if(sel&&sel.trim())return JSON.stringify({n:-1,t:sel.trim()});" +
-                "var b=document.querySelectorAll('[data-markdown-block]');" +
-                "if(!b||!b.length)return JSON.stringify({n:0,t:''});" +
+                "var sel=(window.getSelection?String(window.getSelection()):'').trim();" +
+                "if(sel)return JSON.stringify({mode:'sel',n:1,t:sel,url:location.href,sid:(location.pathname.match(/\\/session\\/([^/?#]+)/)||[])[1]||''});" +
+                "var sels=['[data-markdown-block]','[data-markdown-word]','[data-code-content]','pre','code'];" +
+                "var counts={};" +
+                "for(var i=0;i<sels.length;i++){counts[sels[i]]=document.querySelectorAll(sels[i]).length;}" +
+                "var mb=document.querySelectorAll('[data-markdown-block]');" +
                 "var best=null,bestTop=-1/0;" +
-                "for(var i=0;i<b.length;i++){var r=b[i].getBoundingClientRect();" +
-                "var t=(r&&isFinite(r.top))?r.top:i;" +
-                "if(t>=bestTop){bestTop=t;best=b[i];}}" +
+                "if(mb&&mb.length){for(var i=0;i<mb.length;i++){var r=mb[i].getBoundingClientRect();" +
+                "var t=(r&&isFinite(r.top))?r.top:i;if(t>=bestTop){bestTop=t;best=mb[i];}}}" +
                 "var txt=(best&&best.innerText)?best.innerText.trim():'';" +
-                "return JSON.stringify({n:b.length,t:txt});" +
+                "return JSON.stringify({mode:'md',n:mb?mb.length:0,counts:counts,t:txt,url:location.href,sid:(location.pathname.match(/\\/session\\/([^/?#]+)/)||[])[1]||''});" +
                 "})()";
         webView.evaluateJavascript(js, new ValueCallback<String>() {
             @Override
             public void onReceiveValue(String value) {
                 String text = "";
                 int count = 0;
+                String sid = "";
+                String countsStr = "";
                 try {
                     if (value != null && !"null".equals(value)) {
                         org.json.JSONObject o = new org.json.JSONObject(value);
                         count = o.optInt("n", 0);
                         text = o.optString("t", "");
+                        sid = o.optString("sid", "");
+                        org.json.JSONObject c = o.optJSONObject("counts");
+                        if (c != null) countsStr = c.toString();
                     }
                 } catch (Exception ignored) {
                 }
-                if (count >= 0) {
-                    String preview = text.length() > 40 ? text.substring(0, 40) + "…" : text;
-                    toast("Blok: " + count + " | pilih: " + preview);
-                }
+                String cookie = android.webkit.CookieManager.getInstance().getCookie("http://127.0.0.1:49374");
+                if (cookie == null) cookie = "(kosong)";
+                String preview = text.length() > 40 ? text.substring(0, 40) + "…" : text;
+                toast("sid=" + (sid.isEmpty() ? "?" : sid) + " | md=" + count + " | " + countsStr);
+                toast("cookie=" + (cookie.length() > 60 ? cookie.substring(0, 60) + "…" : cookie));
+                toast("pilih: " + (preview.isEmpty() ? "(kosong)" : preview));
                 if (text.trim().isEmpty()) {
-                    toast("Teks kosong, tes suara...");
                     doSpeak("Tes suara satu dua tiga");
                     return;
                 }
