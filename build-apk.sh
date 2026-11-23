@@ -9,8 +9,8 @@ AJAR="$SDK/platforms/android-34/android.jar"
 D8_JAR="$SDK/build-tools/34.0.0/lib/d8.jar"
 OUT="build/manual"
 KS="$HOME/.android/debug.keystore"
-VER_CODE="${VER_CODE:-15}"
-VER_NAME="${VER_NAME:-2.4}"
+VER_CODE="${VER_CODE:-16}"
+VER_NAME="${VER_NAME:-2.5}"
 APK_NAME="OpenCodeTermuxGUI-v${VER_NAME}.apk"
 
 [ -f "$AJAR" ] || { echo "android.jar tidak ada: $AJAR"; exit 1; }

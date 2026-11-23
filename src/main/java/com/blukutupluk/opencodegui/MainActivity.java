@@ -76,6 +76,7 @@ public class MainActivity extends Activity {
     private boolean speechListening = false;
     private boolean ttsReady = false;
     private String pendingSpeak = null;
+    private int ttsRetryCount = 0;
     private android.os.Handler uiHandler = new android.os.Handler(android.os.Looper.getMainLooper());
 
     @Override
@@ -719,15 +720,19 @@ public class MainActivity extends Activity {
         String js = "(function(){" +
                 "var sel=(window.getSelection?String(window.getSelection()):'').trim();" +
                 "if(sel)return JSON.stringify({mode:'sel',n:1,t:sel,url:location.href,sid:(location.pathname.match(/\\/session\\/([^/?#]+)/)||[])[1]||''});" +
-                "var sels=['[data-markdown-block]','[data-markdown-word]','[data-code-content]','pre','code'];" +
-                "var counts={};" +
-                "for(var i=0;i<sels.length;i++){counts[sels[i]]=document.querySelectorAll(sels[i]).length;}" +
                 "var mb=document.querySelectorAll('[data-markdown-block]');" +
                 "var best=null,bestTop=-1/0;" +
                 "if(mb&&mb.length){for(var i=0;i<mb.length;i++){var r=mb[i].getBoundingClientRect();" +
                 "var t=(r&&isFinite(r.top))?r.top:i;if(t>=bestTop){bestTop=t;best=mb[i];}}}" +
                 "var txt=(best&&best.innerText)?best.innerText.trim():'';" +
-                "return JSON.stringify({mode:'md',n:mb?mb.length:0,counts:counts,t:txt,url:location.href,sid:(location.pathname.match(/\\/session\\/([^/?#]+)/)||[])[1]||''});" +
+                "if(txt)return JSON.stringify({mode:'md',n:mb.length,t:txt,url:location.href,sid:(location.pathname.match(/\\/session\\/([^/?#]+)/)||[])[1]||''});" +
+                "var cons=Array.from(document.querySelectorAll('*')).filter(function(e){return e.scrollHeight>e.clientHeight+10 && e.clientHeight>100;});" +
+                "var sc=null,maxt=0;" +
+                "for(var i=0;i<cons.length;i++){if((cons[i].innerText||'').length>maxt){maxt=(cons[i].innerText||'').length;sc=cons[i];}}" +
+                "if(sc){var t2=(sc.innerText||'').trim();if(t2.length>800)t2=t2.slice(-800);if(t2)return JSON.stringify({mode:'scroll',n:mb?mb.length:0,t:t2,url:location.href,sid:(location.pathname.match(/\\/session\\/([^/?#]+)/)||[])[1]||''});}" +
+                "var bt=(document.body&&document.body.innerText)?document.body.innerText.trim():'';" +
+                "if(bt.length>800)bt=bt.slice(-800);" +
+                "return JSON.stringify({mode:'body',n:mb?mb.length:0,t:bt,url:location.href,sid:(location.pathname.match(/\\/session\\/([^/?#]+)/)||[])[1]||''});" +
                 "})()";
         webView.evaluateJavascript(js, new ValueCallback<String>() {
             @Override
@@ -735,28 +740,40 @@ public class MainActivity extends Activity {
                 String text = "";
                 int count = 0;
                 String sid = "";
-                String countsStr = "";
+                String mode = "";
                 try {
                     if (value != null && !"null".equals(value)) {
                         org.json.JSONObject o = new org.json.JSONObject(value);
+                        mode = o.optString("mode", "");
                         count = o.optInt("n", 0);
                         text = o.optString("t", "");
                         sid = o.optString("sid", "");
-                        org.json.JSONObject c = o.optJSONObject("counts");
-                        if (c != null) countsStr = c.toString();
                     }
                 } catch (Exception ignored) {
                 }
                 String cookie = android.webkit.CookieManager.getInstance().getCookie("http://127.0.0.1:49374");
                 if (cookie == null) cookie = "(kosong)";
-                String preview = text.length() > 40 ? text.substring(0, 40) + "…" : text;
-                toast("sid=" + (sid.isEmpty() ? "?" : sid) + " | md=" + count + " | " + countsStr);
-                toast("cookie=" + (cookie.length() > 60 ? cookie.substring(0, 60) + "…" : cookie));
+                String preview = text.length() > 50 ? text.substring(0, 50) + "…" : text;
+                toast("mode=" + (mode.isEmpty() ? "?" : mode) + " | md=" + count + " | sid=" + (sid.isEmpty() ? "?" : sid));
                 toast("pilih: " + (preview.isEmpty() ? "(kosong)" : preview));
                 if (text.trim().isEmpty()) {
-                    doSpeak("Tes suara satu dua tiga");
+                    if (ttsRetryCount < 2) {
+                        ttsRetryCount++;
+                        toast("Teks kosong, coba lagi (" + ttsRetryCount + "/2)...");
+                        uiHandler.postDelayed(new Runnable() {
+                            @Override
+                            public void run() {
+                                speakLastAnswer();
+                            }
+                        }, 1200);
+                    } else {
+                        ttsRetryCount = 0;
+                        toast("Tetap kosong, tes suara...");
+                        doSpeak("Tes suara satu dua tiga");
+                    }
                     return;
                 }
+                ttsRetryCount = 0;
                 doSpeak(text);
             }
         });
