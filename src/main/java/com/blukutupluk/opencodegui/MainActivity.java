@@ -77,6 +77,8 @@ public class MainActivity extends Activity {
     private boolean ttsReady = false;
     private String pendingSpeak = null;
     private int ttsRetryCount = 0;
+    private String authToken = null;
+    private String currentSessionId = null;
     private android.os.Handler uiHandler = new android.os.Handler(android.os.Looper.getMainLooper());
 
     @Override
@@ -144,6 +146,18 @@ public class MainActivity extends Activity {
         });
 
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                super.onPageStarted(view, url, favicon);
+                try {
+                    android.net.Uri u = android.net.Uri.parse(url);
+                    String t = u.getQueryParameter("auth_token");
+                    if (t != null && !t.isEmpty()) authToken = t;
+                    java.util.regex.Matcher m = java.util.regex.Pattern.compile("/session/([^/?#]+)").matcher(url);
+                    if (m.find()) currentSessionId = m.group(1);
+                } catch (Exception ignored) { }
+            }
+
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
@@ -716,65 +730,123 @@ public class MainActivity extends Activity {
     }
 
     private void speakLastAnswer() {
-        if (webView == null) return;
-        String js = "(function(){" +
-                "var sel=(window.getSelection?String(window.getSelection()):'').trim();" +
-                "if(sel)return JSON.stringify({mode:'sel',n:1,t:sel,url:location.href,sid:(location.pathname.match(/\\/session\\/([^/?#]+)/)||[])[1]||''});" +
-                "var mb=document.querySelectorAll('[data-markdown-block]');" +
-                "var best=null,bestTop=-1/0;" +
-                "if(mb&&mb.length){for(var i=0;i<mb.length;i++){var r=mb[i].getBoundingClientRect();" +
-                "var t=(r&&isFinite(r.top))?r.top:i;if(t>=bestTop){bestTop=t;best=mb[i];}}}" +
+        if (authToken == null || authToken.isEmpty()) {
+            toast("Token belum siap, coba lagi sebentar");
+            // fallback ke DOM
+            fetchDomText();
+            return;
+        }
+        String sid = currentSessionId;
+        if (sid == null || sid.isEmpty()) {
+            // ambil dari URL WebView
+            try {
+                String u = webView.getUrl();
+                if (u != null) {
+                    java.util.regex.Matcher m = java.util.regex.Pattern.compile("/session/([^/?#]+)").matcher(u);
+                    if (m.find()) sid = m.group(1);
+                }
+            } catch (Exception ignored) { }
+        }
+        if (sid == null || sid.isEmpty()) {
+            toast("Session ID belum ditemukan");
+            fetchDomText();
+            return;
+        }
+        final String fSid = sid;
+        final String fToken = authToken;
+        toast("Mengambil jawaban terakhir...");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String result = fetchLastAssistantText(fSid, fToken);
+                uiHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (result != null && !result.trim().isEmpty()) {
+                            toast("OK: " + (result.length() > 40 ? result.substring(0, 40) + "…" : result));
+                            doSpeak(result);
+                        } else {
+                            toast("API kosong, fallback DOM...");
+                            fetchDomText();
+                        }
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private String fetchLastAssistantText(String sid, String token) {
+        java.net.HttpURLConnection conn = null;
+        try {
+            String auth = android.util.Base64.encodeToString(("opencode:" + token).getBytes("UTF-8"), android.util.Base64.NO_WRAP);
+            java.net.URL url = new java.net.URL("http://127.0.0.1:49374/api/session/" + sid + "/message?limit=20&order=desc");
+            conn = (java.net.HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("GET");
+            conn.setRequestProperty("Authorization", "Basic " + auth);
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(8000);
+            if (conn.getResponseCode() != 200) return null;
+            java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(conn.getInputStream(), "UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) sb.append(line);
+            br.close();
+            org.json.JSONObject root = new org.json.JSONObject(sb.toString());
+            org.json.JSONArray data = root.optJSONArray("data");
+            if (data == null) return null;
+            for (int i = 0; i < data.length(); i++) {
+                org.json.JSONObject m = data.optJSONObject(i);
+                if (m == null) continue;
+                if (!"assistant".equals(m.optString("type"))) continue;
+                org.json.JSONArray content = m.optJSONArray("content");
+                if (content == null) continue;
+                StringBuilder text = new StringBuilder();
+                for (int j = 0; j < content.length(); j++) {
+                    org.json.JSONObject p = content.optJSONObject(j);
+                    if (p == null) continue;
+                    if ("text".equals(p.optString("type"))) {
+                        String t = p.optString("text", "");
+                        if (!t.trim().isEmpty()) {
+                            if (text.length() > 0) text.append("\n");
+                            text.append(t.trim());
+                        }
+                    }
+                }
+                if (text.length() > 0) return text.toString();
+            }
+            return null;
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private void fetchDomText() {
+        if (webView == null) { doSpeak("Tes suara satu dua tiga"); return; }
+        String js = "(function(){var s=(window.getSelection?String(window.getSelection()):'').trim();if(s)return JSON.stringify({mode:'sel',t:s});" +
+                "var b=document.querySelectorAll('[data-markdown-block]');var best=null,bt=-1/0;" +
+                "if(b&&b.length){for(var i=0;i<b.length;i++){var r=b[i].getBoundingClientRect();var t=(r&&isFinite(r.top))?r.top:i;if(t>=bt){bt=t;best=b[i];}}}" +
                 "var txt=(best&&best.innerText)?best.innerText.trim():'';" +
-                "if(txt)return JSON.stringify({mode:'md',n:mb.length,t:txt,url:location.href,sid:(location.pathname.match(/\\/session\\/([^/?#]+)/)||[])[1]||''});" +
-                "var cons=Array.from(document.querySelectorAll('*')).filter(function(e){return e.scrollHeight>e.clientHeight+10 && e.clientHeight>100;});" +
-                "var sc=null,maxt=0;" +
-                "for(var i=0;i<cons.length;i++){if((cons[i].innerText||'').length>maxt){maxt=(cons[i].innerText||'').length;sc=cons[i];}}" +
-                "if(sc){var t2=(sc.innerText||'').trim();if(t2.length>800)t2=t2.slice(-800);if(t2)return JSON.stringify({mode:'scroll',n:mb?mb.length:0,t:t2,url:location.href,sid:(location.pathname.match(/\\/session\\/([^/?#]+)/)||[])[1]||''});}" +
-                "var bt=(document.body&&document.body.innerText)?document.body.innerText.trim():'';" +
-                "if(bt.length>800)bt=bt.slice(-800);" +
-                "return JSON.stringify({mode:'body',n:mb?mb.length:0,t:bt,url:location.href,sid:(location.pathname.match(/\\/session\\/([^/?#]+)/)||[])[1]||''});" +
-                "})()";
+                "if(txt)return JSON.stringify({mode:'md',t:txt});" +
+                "var body=(document.body&&document.body.innerText)?document.body.innerText.trim():'';" +
+                "if(body.length>800)body=body.slice(-800);" +
+                "return JSON.stringify({mode:'body',t:body});})()";
         webView.evaluateJavascript(js, new ValueCallback<String>() {
             @Override
             public void onReceiveValue(String value) {
                 String text = "";
-                int count = 0;
-                String sid = "";
-                String mode = "";
                 try {
                     if (value != null && !"null".equals(value)) {
                         org.json.JSONObject o = new org.json.JSONObject(value);
-                        mode = o.optString("mode", "");
-                        count = o.optInt("n", 0);
                         text = o.optString("t", "");
-                        sid = o.optString("sid", "");
                     }
-                } catch (Exception ignored) {
-                }
-                String cookie = android.webkit.CookieManager.getInstance().getCookie("http://127.0.0.1:49374");
-                if (cookie == null) cookie = "(kosong)";
-                String preview = text.length() > 50 ? text.substring(0, 50) + "…" : text;
-                toast("mode=" + (mode.isEmpty() ? "?" : mode) + " | md=" + count + " | sid=" + (sid.isEmpty() ? "?" : sid));
-                toast("pilih: " + (preview.isEmpty() ? "(kosong)" : preview));
+                } catch (Exception ignored) { }
                 if (text.trim().isEmpty()) {
-                    if (ttsRetryCount < 2) {
-                        ttsRetryCount++;
-                        toast("Teks kosong, coba lagi (" + ttsRetryCount + "/2)...");
-                        uiHandler.postDelayed(new Runnable() {
-                            @Override
-                            public void run() {
-                                speakLastAnswer();
-                            }
-                        }, 1200);
-                    } else {
-                        ttsRetryCount = 0;
-                        toast("Tetap kosong, tes suara...");
-                        doSpeak("Tes suara satu dua tiga");
-                    }
-                    return;
+                    doSpeak("Tes suara satu dua tiga");
+                } else {
+                    doSpeak(text);
                 }
-                ttsRetryCount = 0;
-                doSpeak(text);
             }
         });
     }
