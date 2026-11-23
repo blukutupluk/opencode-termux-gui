@@ -173,6 +173,14 @@ public class MainActivity extends Activity {
             }
         });
 
+        // v1.8: pastikan semua server lokal (OpenCode dll) aktif sebelum WebView load.
+        try {
+            Runtime.getRuntime().exec(new String[] {
+                    "/data/data/com.termux/files/usr/bin/bash",
+                    "/data/data/com.termux/files/home/bin/start-all-services"
+            });
+        } catch (Exception ignored) { }
+
         webView.loadUrl(PAIR_URL);
         maybePromptBattery();
     }
