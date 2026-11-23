@@ -75,6 +75,8 @@ public class MainActivity extends Activity {
     private boolean ttsEnabled = false;
     private boolean speechListening = false;
     private boolean ttsReady = false;
+    private String pendingSpeak = null;
+    private android.os.Handler uiHandler = new android.os.Handler(android.os.Looper.getMainLooper());
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -648,7 +650,7 @@ public class MainActivity extends Activity {
             toast("Baca suara: mati");
             return;
         }
-        toast("Baca suara: aktif — membacakan jawaban terakhir");
+        toast("Baca suara: aktif");
         speakLastAnswer();
     }
 
@@ -658,17 +660,58 @@ public class MainActivity extends Activity {
             @Override
             public void onInit(int status) {
                 ttsReady = (status == TextToSpeech.SUCCESS);
-                if (ttsReady) {
-                    int res = textToSpeech.setLanguage(new Locale("id", "ID"));
-                    if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
-                        textToSpeech.setLanguage(Locale.getDefault());
+                if (!ttsReady) {
+                    toast("Mesin TTS tidak tersedia di HP ini");
+                    return;
+                }
+                Locale loc = new Locale("id", "ID");
+                int res = textToSpeech.isLanguageAvailable(loc);
+                if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    loc = Locale.getDefault();
+                    toast("Suara Indonesia tidak ada, pakai bahasa default HP");
+                }
+                textToSpeech.setLanguage(loc);
+                textToSpeech.setSpeechRate(1.0f);
+                textToSpeech.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
+                    @Override
+                    public void onStart(String utteranceId) {
                     }
-                    textToSpeech.setSpeechRate(1.0f);
-                } else {
-                    toast("Text-to-speech tidak tersedia");
+
+                    @Override
+                    public void onDone(String utteranceId) {
+                    }
+
+                    @Override
+                    public void onError(String utteranceId) {
+                        toast("Gagal membaca suara (mesin TTS error)");
+                    }
+                });
+                if (pendingSpeak != null) {
+                    String t = pendingSpeak;
+                    pendingSpeak = null;
+                    doSpeak(t);
                 }
             }
         });
+    }
+
+    private void doSpeak(String text) {
+        if (text == null || text.trim().isEmpty()) return;
+        if (text.length() > 4000) text = text.substring(0, 4000);
+        if (textToSpeech == null) {
+            ensureTextToSpeech();
+            pendingSpeak = text;
+            return;
+        }
+        if (!ttsReady) {
+            pendingSpeak = text;
+            toast("Menyiapkan suara, coba lagi sebentar");
+            return;
+        }
+        int r = textToSpeech.speak(text, TextToSpeech.QUEUE_FLUSH, null, "oc_tts_answer");
+        if (r != TextToSpeech.SUCCESS) {
+            toast("TTS gagal dipanggil (kode " + r + ")");
+        }
     }
 
     private void speakLastAnswer() {
@@ -693,15 +736,11 @@ public class MainActivity extends Activity {
                 } catch (Exception ignored) {
                 }
                 if (text.trim().isEmpty()) {
-                    toast("Tidak ada jawaban yang bisa dibacakan");
+                    toast("Teks jawaban kosong, tes suara...");
+                    doSpeak("Tes suara satu dua tiga");
                     return;
                 }
-                if (text.length() > 4000) text = text.substring(0, 4000);
-                if (textToSpeech != null && ttsReady) {
-                    textToSpeech.speak(text, TextToSpeech.QUEUE_FLUSH, null, "oc_tts_answer");
-                } else {
-                    toast("TTS belum siap, coba lagi sebentar");
-                }
+                doSpeak(text);
             }
         });
     }
