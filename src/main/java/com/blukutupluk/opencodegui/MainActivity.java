@@ -718,25 +718,35 @@ public class MainActivity extends Activity {
         if (webView == null) return;
         String js = "(function(){" +
                 "var sel=(window.getSelection?String(window.getSelection()):'');" +
-                "if(sel&&sel.trim())return sel.trim();" +
+                "if(sel&&sel.trim())return JSON.stringify({n:-1,t:sel.trim()});" +
                 "var b=document.querySelectorAll('[data-markdown-block]');" +
-                "if(b&&b.length){var out=[],start=Math.max(0,b.length-3);" +
-                "for(var i=start;i<b.length;i++){var t=(b[i].innerText||'').trim();if(t)out.push(t);}" +
-                "if(out.length)return out.join('\\n');}" +
-                "return '';" +
+                "if(!b||!b.length)return JSON.stringify({n:0,t:''});" +
+                "var best=null,bestTop=-1/0;" +
+                "for(var i=0;i<b.length;i++){var r=b[i].getBoundingClientRect();" +
+                "var t=(r&&isFinite(r.top))?r.top:i;" +
+                "if(t>=bestTop){bestTop=t;best=b[i];}}" +
+                "var txt=(best&&best.innerText)?best.innerText.trim():'';" +
+                "return JSON.stringify({n:b.length,t:txt});" +
                 "})()";
         webView.evaluateJavascript(js, new ValueCallback<String>() {
             @Override
             public void onReceiveValue(String value) {
                 String text = "";
+                int count = 0;
                 try {
                     if (value != null && !"null".equals(value)) {
-                        text = new org.json.JSONTokener(value).nextValue().toString();
+                        org.json.JSONObject o = new org.json.JSONObject(value);
+                        count = o.optInt("n", 0);
+                        text = o.optString("t", "");
                     }
                 } catch (Exception ignored) {
                 }
+                if (count >= 0) {
+                    String preview = text.length() > 40 ? text.substring(0, 40) + "…" : text;
+                    toast("Blok: " + count + " | pilih: " + preview);
+                }
                 if (text.trim().isEmpty()) {
-                    toast("Teks jawaban kosong, tes suara...");
+                    toast("Teks kosong, tes suara...");
                     doSpeak("Tes suara satu dua tiga");
                     return;
                 }
