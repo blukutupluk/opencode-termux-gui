@@ -39,6 +39,19 @@
         android:alpha="0.78"
         android:contentDescription="@string/attach" />
 
+    <!-- Tombol mic (V2.0: speech-to-text) -->
+    <ImageButton
+        android:id="@+id/mic_btn"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:layout_gravity="top|start"
+        android:layout_marginTop="10dp"
+        android:layout_marginStart="50dp"
+        android:background="@drawable/bg_fab"
+        android:src="@drawable/ic_mic"
+        android:alpha="0.78"
+        android:contentDescription="@string/mic" />
+
     <!-- Tombol ganti tema -->
     <ImageButton
         android:id="@+id/theme_btn"
@@ -51,6 +64,19 @@
         android:src="@drawable/ic_palette"
         android:alpha="0.78"
         android:contentDescription="@string/theme" />
+
+    <!-- Tombol TTS (V2.0: text-to-speech) -->
+    <ImageButton
+        android:id="@+id/tts_btn"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="10dp"
+        android:layout_marginEnd="50dp"
+        android:background="@drawable/bg_fab"
+        android:src="@drawable/ic_speaker"
+        android:alpha="0.78"
+        android:contentDescription="@string/tts" />
 
     <!-- Layar loading -->
     <LinearLayout

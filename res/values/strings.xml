@@ -8,4 +8,6 @@
     <string name="retry">Coba Lagi</string>
     <string name="theme">Ganti tema</string>
     <string name="attach">Tambah lampiran</string>
+    <string name="mic">Bicara</string>
+    <string name="tts">Bicarakan</string>
 </resources>

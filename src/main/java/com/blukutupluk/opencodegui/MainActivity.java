@@ -22,10 +22,16 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import android.speech.tts.TextToSpeech;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Locale;
 
 public class MainActivity extends Activity {
 
@@ -63,6 +69,12 @@ public class MainActivity extends Activity {
     private long lastHealAt = 0L;
     private PowerManager.WakeLock wakeLock;
     private ValueCallback<Uri[]> filePathCallback;
+    private SpeechRecognizer speechRecognizer;
+    private RecognitionListener speechRecognitionListener;
+    private TextToSpeech textToSpeech;
+    private boolean ttsEnabled = false;
+    private boolean speechListening = false;
+    private boolean ttsReady = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -158,6 +170,20 @@ public class MainActivity extends Activity {
             }
         });
 
+        findViewById(R.id.mic_btn).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startSpeechRecognition();
+            }
+        });
+
+        findViewById(R.id.tts_btn).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                toggleSpeechOutput();
+            }
+        });
+
         findViewById(R.id.theme_btn).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -223,6 +249,16 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+        if (speechRecognizer != null) {
+            speechRecognizer.cancel();
+            speechRecognizer.destroy();
+            speechRecognizer = null;
+        }
+        if (textToSpeech != null) {
+            textToSpeech.stop();
+            textToSpeech.shutdown();
+            textToSpeech = null;
+        }
         super.onDestroy();
     }
 
@@ -490,5 +526,181 @@ public class MainActivity extends Activity {
         } else {
             super.onBackPressed();
         }
+    }
+
+    /* ===================== SPEECH — V2.0 (bicara & mendengar) ===================== */
+
+    private static final int REQ_AUDIO = 2001;
+
+    private void startSpeechRecognition() {
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, REQ_AUDIO);
+            return;
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            toast("Speech recognition tidak tersedia di perangkat ini");
+            return;
+        }
+        if (speechRecognizer == null) {
+            speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
+        }
+        if (speechRecognitionListener == null) {
+            speechRecognitionListener = new RecognitionListener() {
+                @Override
+                public void onReadyForSpeech(Bundle params) {
+                    speechListening = true;
+                    toast("Silakan bicara...");
+                }
+
+                @Override
+                public void onBeginningOfSpeech() {
+                }
+
+                @Override
+                public void onRmsChanged(float rmsdB) {
+                }
+
+                @Override
+                public void onBufferReceived(byte[] buffer) {
+                }
+
+                @Override
+                public void onEndOfSpeech() {
+                    speechListening = false;
+                }
+
+                @Override
+                public void onError(int errorCode) {
+                    speechListening = false;
+                    if (errorCode == SpeechRecognizer.ERROR_NO_MATCH
+                            || errorCode == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+                        toast("Tidak ada suara terdeteksi");
+                    } else if (errorCode == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                        toast("Izin mikrofon ditolak");
+                    } else if (errorCode == SpeechRecognizer.ERROR_NETWORK
+                            || errorCode == SpeechRecognizer.ERROR_NETWORK_TIMEOUT) {
+                        toast("Jaringan bermasalah untuk speech recognition");
+                    } else {
+                        toast("Gagal mendengar (kode " + errorCode + ")");
+                    }
+                }
+
+                @Override
+                public void onResults(Bundle results) {
+                    speechListening = false;
+                    ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    if (matches != null && !matches.isEmpty()) {
+                        insertTextIntoComposer(matches.get(0));
+                    }
+                }
+
+                @Override
+                public void onPartialResults(Bundle partialResults) {
+                }
+
+                @Override
+                public void onEvent(int eventType, Bundle params) {
+                }
+            };
+            speechRecognizer.setRecognitionListener(speechRecognitionListener);
+        }
+        if (speechListening) {
+            speechRecognizer.stopListening();
+            speechListening = false;
+            return;
+        }
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID");
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "id-ID");
+        intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
+        intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        speechRecognizer.startListening(intent);
+        speechListening = true;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_AUDIO && grantResults.length > 0
+                && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            startSpeechRecognition();
+        } else if (requestCode == REQ_AUDIO) {
+            toast("Izin mikrofon dibutuhkan untuk fitur bicara");
+        }
+    }
+
+    private void toast(String message) {
+        android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_SHORT).show();
+    }
+
+    private void insertTextIntoComposer(String text) {
+        if (webView == null) return;
+        String js = "window.__ocReceiveFile && window.__ocReceiveFile(" + JSONObject.quote("suara") + "," + JSONObject.quote("\n@suara\n```\n" + text + "\n```\n") + ")";
+        webView.evaluateJavascript(js, null);
+    }
+
+    private void toggleSpeechOutput() {
+        ensureTextToSpeech();
+        ttsEnabled = !ttsEnabled;
+        if (!ttsEnabled) {
+            if (textToSpeech != null) textToSpeech.stop();
+            toast("Baca suara: mati");
+            return;
+        }
+        toast("Baca suara: aktif — membacakan jawaban terakhir");
+        speakLastAnswer();
+    }
+
+    private void ensureTextToSpeech() {
+        if (textToSpeech != null) return;
+        textToSpeech = new TextToSpeech(this, new TextToSpeech.OnInitListener() {
+            @Override
+            public void onInit(int status) {
+                ttsReady = (status == TextToSpeech.SUCCESS);
+                if (ttsReady) {
+                    int res = textToSpeech.setLanguage(new Locale("id", "ID"));
+                    if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                        textToSpeech.setLanguage(Locale.getDefault());
+                    }
+                    textToSpeech.setSpeechRate(1.0f);
+                } else {
+                    toast("Text-to-speech tidak tersedia");
+                }
+            }
+        });
+    }
+
+    private void speakLastAnswer() {
+        if (webView == null) return;
+        String js = "(function(){" +
+                "var sel=(window.getSelection?String(window.getSelection()):'');" +
+                "if(sel&&sel.trim())return sel.trim();" +
+                "var n=document.querySelectorAll('[data-message-role=\"assistant\"],[data-role=\"assistant\"],.assistant-message');" +
+                "if(n&&n.length)return (n[n.length-1].innerText||'').trim();" +
+                "return '';" +
+                "})()";
+        webView.evaluateJavascript(js, new ValueCallback<String>() {
+            @Override
+            public void onReceiveValue(String value) {
+                String text = "";
+                try {
+                    if (value != null && !"null".equals(value)) {
+                        text = new org.json.JSONTokener(value).nextValue().toString();
+                    }
+                } catch (Exception ignored) {
+                }
+                if (text.trim().isEmpty()) {
+                    toast("Tidak ada jawaban yang bisa dibacakan");
+                    return;
+                }
+                if (text.length() > 4000) text = text.substring(0, 4000);
+                if (textToSpeech != null && ttsReady) {
+                    textToSpeech.speak(text, TextToSpeech.QUEUE_FLUSH, null, "oc_tts_answer");
+                } else {
+                    toast("TTS belum siap, coba lagi sebentar");
+                }
+            }
+        });
     }
 }
