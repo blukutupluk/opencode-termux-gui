@@ -111,6 +111,20 @@ Di app:
 
 ---
 
+## 📸 Screenshot
+
+<div align="center">
+
+| Tampilan GUI | Tema & Pengaturan |
+|:---:|:---:|
+| <img src="docs/screenshots/01-gui.jpg" width="260"> | <img src="docs/screenshots/05-settings.jpg" width="260"> |
+| <img src="docs/screenshots/02-gui.jpg" width="260"> | <img src="docs/screenshots/03-gui.jpg" width="260"> |
+| <img src="docs/screenshots/04-gui.jpg" width="260"> | |
+
+</div>
+
+---
+
 ## 📁 Struktur Proyek
 
 ```
