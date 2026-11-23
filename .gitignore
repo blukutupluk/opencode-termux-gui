@@ -20,3 +20,7 @@ build/
 *.bak-*
 *.keystore
 *.jks
+
+# Referensi lokal (dump APK lama / sisa shell)
+apk_assets/
+{src/
