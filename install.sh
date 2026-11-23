@@ -27,7 +27,7 @@ cd "$SRC"
 bash build-apk.sh
 
 # 4) Salin ke Downloads
-APK="$SRC/build/manual/OpenCodeTermuxGUI-v1.4.apk"
+APK="$SRC/build/manual/OpenCodeTermuxGUI-v1.5.apk"
 if [ -f "$APK" ]; then
   cp "$APK" /sdcard/Download/ 2>/dev/null && echo "  ✓ APK: /sdcard/Download/$(basename "$APK")"
 else

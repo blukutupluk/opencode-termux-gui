@@ -55,6 +55,9 @@ public class MainActivity extends Activity {
     private String currentTheme = "oc-2";
     private boolean hasError = false;
     private boolean themeReady = false;
+    private boolean pausedOnce = false;
+    private boolean healing = false;
+    private long lastHealAt = 0L;
     private ValueCallback<Uri[]> filePathCallback;
 
     @Override
@@ -90,6 +93,7 @@ public class MainActivity extends Activity {
 
         // Jembatan attachment: tombol + bawaan OpenCode (web) tidak punya file picker.
         webView.addJavascriptInterface(new FileBridge(), "AndroidFile");
+        webView.addJavascriptInterface(new HealBridge(), "AndroidHeal");
 
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -118,6 +122,7 @@ public class MainActivity extends Activity {
                 super.onPageFinished(view, url);
                 progress.setVisibility(View.GONE);
                 injectReceiver();
+                injectWatchdog();
                 if (hasError) return;
                 if (!themeReady) {
                     themeReady = true;
@@ -151,19 +156,88 @@ public class MainActivity extends Activity {
         findViewById(R.id.retry_btn).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                hasError = false;
-                themeReady = false;
-                errorPanel.setVisibility(View.GONE);
-                loadingPanel.animate().cancel();
-                loadingPanel.setAlpha(1f);
-                loadingPanel.setVisibility(View.VISIBLE);
-                progress.setVisibility(View.VISIBLE);
-                webView.setVisibility(View.INVISIBLE);
-                webView.loadUrl(PAIR_URL);
+                freshPair();
             }
         });
 
         webView.loadUrl(PAIR_URL);
+    }
+
+    /* ===================== REPAIR / PAIR ULANG ===================== */
+
+    /**
+     * Bikin pairing baru dari nol. Dipakai saat:
+     *  - app balik dari background (service bisa restart saat HP ngunci)
+     *  - client OpenCode lempar "Failed to fetch" (token lama / in-memory state mati)
+     *  - user pencet tombol retry
+     */
+    private void freshPair() {
+        if (webView == null) return;
+        hasError = false;
+        themeReady = false;
+        errorPanel.setVisibility(View.GONE);
+        loadingPanel.animate().cancel();
+        loadingPanel.setAlpha(1f);
+        loadingPanel.setVisibility(View.VISIBLE);
+        progress.setVisibility(View.VISIBLE);
+        webView.setVisibility(View.INVISIBLE);
+
+        // Buang state auth/service worker lama supaya tidak menyajikan app shell stale.
+        webView.evaluateJavascript(
+                "(function(){try{navigator.serviceWorker&&navigator.serviceWorker.getRegistrations()"
+                        + ".then(function(rs){rs.forEach(function(r){try{r.unregister()}catch(e){}})})}catch(e){}"
+                        + "try{Object.keys(localStorage).forEach(function(k){"
+                        + "if(/auth|token|server|session/i.test(k))localStorage.removeItem(k)})}catch(e){}"
+                        + "return 1})()", null);
+        webView.clearCache(true);
+
+        String url = PAIR_URL + (PAIR_URL.contains("?") ? "&" : "?") + "_r=" + System.currentTimeMillis();
+        webView.loadUrl(url);
+    }
+
+    /** Jembatan pasif: cuma lapor kalau ada promise rejection "Failed to fetch". */
+    public class HealBridge {
+        @JavascriptInterface
+        public void failed() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    long now = System.currentTimeMillis();
+                    if (healing || now - lastHealAt < 15000L) return;
+                    lastHealAt = now;
+                    healing = true;
+                    freshPair();
+                    webView.postDelayed(new Runnable() {
+                        @Override
+                        public void run() { healing = false; }
+                    }, 5000L);
+                }
+            });
+        }
+    }
+
+    private void injectWatchdog() {
+        String js = "(function(){if(window.__ocHealHooked)return;window.__ocHealHooked=true;"
+                + "window.addEventListener('unhandledrejection',function(ev){"
+                + "var r=ev&&ev.reason;var m=String(r&&(r.message||r)||'');"
+                + "if(m.indexOf('Failed to fetch')>=0&&window.AndroidHeal)window.AndroidHeal.failed();"
+                + "});})()";
+        webView.evaluateJavascript(js, null);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        pausedOnce = true;
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (pausedOnce) {
+            pausedOnce = false;
+            freshPair();
+        }
     }
 
     /* ===================== LAMPIRAN ===================== */
@@ -324,7 +398,7 @@ public class MainActivity extends Activity {
             public void onReceiveValue(String value) {
                 boolean changed = "true".equals(value);
                 if (changed) {
-                    webView.loadUrl(PAIR_URL);
+                    freshPair();
                 } else {
                     revealContent();
                 }

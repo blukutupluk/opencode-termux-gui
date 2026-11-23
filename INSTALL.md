@@ -64,7 +64,7 @@ Nggak ada API key yang perlu diisi. Endpoint sudah hardcoded ke lokal:
 ## 5. Verifikasi
 
 ```bash
-aapt dump badging build/manual/OpenCodeTermuxGUI-v1.4.apk | head -2
+aapt dump badging build/manual/OpenCodeTermuxGUI-v1.5.apk | head -2
 ```
 
 Harus keluar:
@@ -74,7 +74,7 @@ package: name='com.blukutupluk.opencodegui.debug' versionCode='5' versionName='1
 
 Lalu buka installer:
 ```bash
-termux-open /sdcard/Download/OpenCodeTermuxGUI-v1.4.apk
+termux-open /sdcard/Download/OpenCodeTermuxGUI-v1.5.apk
 ```
 
 ---
