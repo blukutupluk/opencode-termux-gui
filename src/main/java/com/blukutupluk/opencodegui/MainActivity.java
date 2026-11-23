@@ -59,7 +59,6 @@ public class MainActivity extends Activity {
     private String currentTheme = "oc-2";
     private boolean hasError = false;
     private boolean themeReady = false;
-    private boolean pausedOnce = false;
     private boolean healing = false;
     private long lastHealAt = 0L;
     private PowerManager.WakeLock wakeLock;
@@ -287,21 +286,6 @@ public class MainActivity extends Activity {
                 + "if(m.indexOf('Failed to fetch')>=0&&window.AndroidHeal)window.AndroidHeal.failed();"
                 + "});})()";
         webView.evaluateJavascript(js, null);
-    }
-
-    @Override
-    protected void onPause() {
-        super.onPause();
-        pausedOnce = true;
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        if (pausedOnce) {
-            pausedOnce = false;
-            freshPair();
-        }
     }
 
     /* ===================== LAMPIRAN ===================== */
