@@ -1,0 +1,12 @@
+<resources>
+    <style name="Theme.OpenCodeGui" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/bg_app</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:colorPrimary">@color/accent</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:textColorPrimary">@color/txt</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+</resources>

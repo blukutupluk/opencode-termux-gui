@@ -1,0 +1,22 @@
+.env
+.env.*
+service.json
+*.log
+data.json
+opencode.json
+.bashrc
+*.cookie
+cookies.txt
+__pycache__/
+node_modules/
+.DS_Store
+
+# Lokal / hasil build
+local.properties
+build/
+.gradle/
+*.apk
+*.bak
+*.bak-*
+*.keystore
+*.jks

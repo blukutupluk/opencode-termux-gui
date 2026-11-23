@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">OpenCode Termux GUI</string>
+    <string name="connecting">Menghubungkan ke OpenCode…</string>
+    <string name="connecting_hint">127.0.0.1:49374</string>
+    <string name="error_title">Tidak bisa terhubung</string>
+    <string name="error_body">Server lokal belum jalan. Nyalakan dulu layanannya.</string>
+    <string name="error_hint">sys start</string>
+    <string name="retry">Coba Lagi</string>
+    <string name="theme">Ganti tema</string>
+    <string name="attach">Tambah lampiran</string>
+</resources>
