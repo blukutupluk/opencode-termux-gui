@@ -676,8 +676,10 @@ public class MainActivity extends Activity {
         String js = "(function(){" +
                 "var sel=(window.getSelection?String(window.getSelection()):'');" +
                 "if(sel&&sel.trim())return sel.trim();" +
-                "var n=document.querySelectorAll('[data-message-role=\"assistant\"],[data-role=\"assistant\"],.assistant-message');" +
-                "if(n&&n.length)return (n[n.length-1].innerText||'').trim();" +
+                "var b=document.querySelectorAll('[data-markdown-block]');" +
+                "if(b&&b.length){var out=[],start=Math.max(0,b.length-3);" +
+                "for(var i=start;i<b.length;i++){var t=(b[i].innerText||'').trim();if(t)out.push(t);}" +
+                "if(out.length)return out.join('\\n');}" +
                 "return '';" +
                 "})()";
         webView.evaluateJavascript(js, new ValueCallback<String>() {
