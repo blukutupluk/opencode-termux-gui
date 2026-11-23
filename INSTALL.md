@@ -64,7 +64,7 @@ Nggak ada API key yang perlu diisi. Endpoint sudah hardcoded ke lokal:
 ## 5. Verifikasi
 
 ```bash
-aapt dump badging build/manual/OpenCodeTermuxGUI-v1.5.apk | head -2
+aapt dump badging build/manual/OpenCodeTermuxGUI-v1.6.apk | head -2
 ```
 
 Harus keluar:
@@ -74,12 +74,31 @@ package: name='com.blukutupluk.opencodegui.debug' versionCode='5' versionName='1
 
 Lalu buka installer:
 ```bash
-termux-open /sdcard/Download/OpenCodeTermuxGUI-v1.5.apk
+termux-open /sdcard/Download/OpenCodeTermuxGUI-v1.6.apk
 ```
 
 ---
 
-## 6. Troubleshooting
+## 6. Biar nggak mati saat layar padam (PENTING)
+
+Android Doze / battery optimizer suka mematikan proses Termux saat layar mati. Lakukan ini:
+
+1. **Settings → Apps → Termux → Battery → Unrestricted** (matikan battery optimization).
+2. **Settings → Apps → OpenCode Termux GUI → Battery → Unrestricted.**
+3. Buka **Recent Apps**, lalu **kunci/pin Termux** (jangan di-swipe).
+4. Di Termux, jalankan watchdog:
+   ```bash
+   sys keepalive start
+   sys keepalive status     # harus [RUNNING]
+   ```
+   Watchdog cek 5 port tiap 20 detik dan otomatis `start-all-services` kalau ada yang mati.
+5. Widget **OpenCodeGUI** sudah otomatis menyalakan wake lock + watchdog + semua service.
+
+> v1.6 juga memegang `PARTIAL_WAKE_LOCK` sendiri dan menampilkan dialog pengecualian battery optimization saat pertama dibuka.
+
+---
+
+## 7. Troubleshooting
 
 | Masalah | Solusi |
 |---------|--------|

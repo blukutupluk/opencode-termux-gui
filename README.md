@@ -101,7 +101,7 @@ sys start
 
 # Build + pasang APK
 bash build-apk.sh
-termux-open build/manual/OpenCodeTermuxGUI-v1.5.apk
+termux-open build/manual/OpenCodeTermuxGUI-v1.6.apk
 ```
 
 Di app:
@@ -153,7 +153,8 @@ opencode-termux-gui/
 | Tombol + nggak jalan | Pakai tombol 📎 — web OpenCode memang nggak punya file picker |
 | `Exec format error` | Jangan pakai build-tools SDK (x86_64), pakai `dx` dari Termux |
 | Theme nggak berubah | Cek `localStorage` origin `127.0.0.1:49374` |
-| `ClientError: Transport: Failed to fetch` | Token pair lama mati saat service restart. v1.5 auto-heal (pair ulang saat app balik dari background + watchdog). Manual: force-stop lalu buka lagi. |
+| `ClientError: Transport: Failed to fetch` | Token pair lama mati saat service restart. v1.6 auto-heal (pair ulang saat app balik dari background + watchdog). Manual: force-stop lalu buka lagi. |
+| Service mati saat layar HP padam | Matikan **Battery optimization** untuk Termux + app ini, kunci Termux di Recent Apps, lalu jalankan `sys keepalive start`. Detail di INSTALL.md. |
 
 ---
 

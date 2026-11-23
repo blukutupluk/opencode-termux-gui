@@ -2,11 +2,14 @@ package com.blukutupluk.opencodegui.debug;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.PowerManager;
+import android.provider.Settings;
 import android.util.Base64;
 import android.view.View;
 import android.webkit.JavascriptInterface;
@@ -29,6 +32,7 @@ public class MainActivity extends Activity {
     private static final String PAIR_URL = "http://127.0.0.1:3000/auto-pair";
     private static final String PREF = "gui_prefs";
     private static final String PREF_THEME = "theme_id";
+    private static final String PREF_BATTERY_PROMPT = "battery_prompt_done";
     private static final int PICK_FILE = 1001;
 
     // ID tema bawaan OpenCode (36 tema tersedia; ini yang paling mirip AI populer).
@@ -58,6 +62,7 @@ public class MainActivity extends Activity {
     private boolean pausedOnce = false;
     private boolean healing = false;
     private long lastHealAt = 0L;
+    private PowerManager.WakeLock wakeLock;
     private ValueCallback<Uri[]> filePathCallback;
 
     @Override
@@ -70,6 +75,14 @@ public class MainActivity extends Activity {
 
         prefs = getSharedPreferences(PREF, MODE_PRIVATE);
         currentTheme = prefs.getString(PREF_THEME, "oc-2");
+
+        // Tahan CPU walau layar mati — service OpenCode di Termux ikut hidup.
+        PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+        if (pm != null) {
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ocgui:keepalive");
+            wakeLock.setReferenceCounted(false);
+            try { wakeLock.acquire(); } catch (Exception ignored) { }
+        }
 
         webView = findViewById(R.id.webview);
         progress = findViewById(R.id.load_progress);
@@ -161,6 +174,49 @@ public class MainActivity extends Activity {
         });
 
         webView.loadUrl(PAIR_URL);
+        maybePromptBattery();
+    }
+
+    /** Pengecualian battery optimization: wajib supaya Termux + app nggak dimatikan Doze. */
+    private void maybePromptBattery() {
+        if (prefs.getBoolean(PREF_BATTERY_PROMPT, false)) return;
+        prefs.edit().putBoolean(PREF_BATTERY_PROMPT, true).apply();
+
+        new AlertDialog.Builder(this)
+                .setTitle("Biar tetap hidup")
+                .setMessage("Supaya OpenCode nggak mati saat layar HP padam, matikan battery optimization untuk Termux dan aplikasi ini. Termux juga sebaiknya dikunci di Recent Apps.")
+                .setPositiveButton("Aktifkan untuk app ini", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        try {
+                            Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                            i.setData(Uri.parse("package:" + getPackageName()));
+                            startActivity(i);
+                        } catch (Exception e) {
+                            openBatterySettings();
+                        }
+                    }
+                })
+                .setNeutralButton("Atur manual", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        openBatterySettings();
+                    }
+                })
+                .setNegativeButton("Nanti", null)
+                .show();
+    }
+
+    private void openBatterySettings() {
+        try {
+            startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+        } catch (Exception ignored) { }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+        super.onDestroy();
     }
 
     /* ===================== REPAIR / PAIR ULANG ===================== */
