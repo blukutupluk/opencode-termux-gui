@@ -16,6 +16,8 @@ for cmd in aapt javac dx apksigner keytool; do
   fi
 done
 
+echo "  ⚠ OpenCode CLI harus Termux/aarch64-bionic-compatible (PIHAK KETIGA: bd-loser/opencode-bionic); app ini hanya client, server :49374."
+
 # 2) Folder SDK
 mkdir -p "$HOME/sdk/platforms/android-34"
 if [ ! -f "$HOME/sdk/platforms/android-34/android.jar" ]; then

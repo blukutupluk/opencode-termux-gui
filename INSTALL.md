@@ -17,6 +17,15 @@ pkg update -y
 pkg install -y git aapt apksigner dx openjdk-17
 ```
 
+**OpenCode CLI (pisah dari APK ini).** App ini **hanya client**, server di `127.0.0.1:49374`. OpenCode CLI harus **Termux/aarch64 + Android bionic**-compatible. Pakai pihak ketiga (tidak di repo ini), **jangan asumsi** `npm install -g opencode-ai`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/bd-loser/opencode-bionic/main/repo-setup.sh | bash
+opencode --version
+```
+
+Repo: https://github.com/bd-loser/opencode-bionic (`deb [arch=aarch64]`, native bionic, no proot/glibc; `pkg upgrade opencode`).
+
 Siapkan juga platform Android 34 di `~/sdk/platforms/android-34/android.jar`.
 
 ---
